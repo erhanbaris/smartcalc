@@ -153,10 +153,10 @@ a to decimal         | 10
 #[test]
 fn date_tests() {
     execute(r#"
-1646401747 to date      | 4 March 14:49:07 CET
+1646401747 to date      | 4 Mar 2022 14:49:07 CET
 1 oct 2022 as unix      | 1664582400
-a = 1664582400 to date  | 1 October 01:00:00 CET
-a to UTC                | 1 October 00:00:00 UTC
+a = 1664582400 to date  | 1 Oct 2022 01:00:00 CET
+a to UTC                | 1 Oct 2022 00:00:00 UTC
 "#.to_string(), ".".to_string(), ",".to_string(), "CET".to_string());        
 }
 
@@ -191,4 +191,40 @@ fn weight_height_tests() {
 1 Stone to kg            |     6.35 Kilogram
 10 pound to ounce        |   160 Ounce
 "#.to_string(), ".".to_string(), ",".to_string(), "CET".to_string());        
+}
+
+#[test]
+fn timezone_alias_is_local_to_the_calculator() {
+    let mut calc = SmartCalc::default();
+    calc.set_timezone("IST".to_string()).unwrap();
+    calc.set_timezone_alias("ist", 330).unwrap();
+    assert_eq!(calc.get_time_offset().offset, 330);
+
+    calc.set_timezone("GMT-03:30".to_string()).unwrap();
+    assert_eq!(calc.get_time_offset().offset, -210);
+    let result = calc.execute("en".to_string(), "15:00 IST to UTC");
+    let line = result.lines[0].as_ref().unwrap();
+    assert_eq!(line.result.as_ref().unwrap().output, "09:30:00 UTC");
+
+    calc.set_timezone_alias("XYZ", 345).unwrap();
+    calc.set_timezone("XYZ".to_string()).unwrap();
+    assert_eq!(calc.get_time_offset().offset, 345);
+
+    let mut other = SmartCalc::default();
+    assert!(other.set_timezone("XYZ".to_string()).is_err());
+    other.set_timezone("IST".to_string()).unwrap();
+    assert_eq!(other.get_time_offset().offset, 60);
+}
+
+#[test]
+fn invalid_timezone_alias_does_not_change_the_map() {
+    let mut calc = SmartCalc::default();
+    for name in &["", "a", "ABCDE", "GMT+1", "A1", "ÖT"] {
+        assert!(calc.set_timezone_alias(name, 0).is_err());
+    }
+    for minutes in &[-841, 841] {
+        assert!(calc.set_timezone_alias("IST", *minutes).is_err());
+    }
+    calc.set_timezone("IST".to_string()).unwrap();
+    assert_eq!(calc.get_time_offset().offset, 60);
 }
