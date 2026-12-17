@@ -187,6 +187,25 @@ impl SmartCalc {
         });
     }
     
+    /// Define or replace a timezone abbreviation for this calculator only.
+    /// Offsets are minutes east of UTC. For example, use 330 for India Standard Time.
+    /// An alias for the current named timezone also updates its active offset.
+    pub fn set_timezone_alias(&mut self, name: &str, offset_minutes: i32) -> Result<(), String> {
+        if !(2..=4).contains(&name.len()) || !name.bytes().all(|c| c.is_ascii_alphabetic()) {
+            return Err("Expected a timezone abbreviation of 2 to 4 ASCII letters".to_string());
+        }
+        if !(-840..=840).contains(&offset_minutes) {
+            return Err("Timezone offset must be within 14 hours of UTC".to_string());
+        }
+
+        let name = name.to_ascii_uppercase();
+        if self.config.timezone == name {
+            self.config.timezone_offset = offset_minutes;
+        }
+        self.config.timezones.insert(name, offset_minutes);
+        Ok(())
+    }
+
     pub fn set_timezone(&mut self, timezone: String) -> Result<(), String> {
         let timezone = match self.config.token_parse_regex.get("timezone") {
             Some(regexes) => {
